@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'package:aestive/services/api_services.dart';
+import 'package:aestive/services/post_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'; // ✅ ADD
 import 'package:google_fonts/google_fonts.dart';
@@ -140,14 +142,14 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                                   child: SizedBox.expand(
                                     // 👈 IMPORTANT FIX
                                     child: kIsWeb
-                                        ? Image.network(
-                                            selectedImage!.path,
-                                            fit: BoxFit.cover,
-                                          )
-                                        : Image.file(
-                                            File(selectedImage!.path),
-                                            fit: BoxFit.cover,
-                                          ),
+    ? Image.network(
+        selectedImage!.path,
+        fit: BoxFit.cover,
+      )
+    : Image.network(
+        selectedImage!.path,
+        fit: BoxFit.cover,
+      )
                                   ),
                                 ),
                         ),
@@ -203,7 +205,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                       SizedBox(height: size.height * 0.04),
 
                       GestureDetector(
-                        onTap: () {
+                        onTap: () async {
                           if (selectedImage == null) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
@@ -213,9 +215,34 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                             return;
                           }
 
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text("Post Uploaded")),
-                          );
+                          try {
+                            // 👇 STEP 1: Upload image
+                            final imageUrl = await ApiService.uploadImage(
+                              selectedImage!,
+                            );
+
+                            // 👇 STEP 2: Create post with image
+                            await PostFunctions.createPost(
+                              caption: captionController.text,
+                              imageUrl: imageUrl,
+                            );
+                            if (!mounted) return;
+
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text("Post Uploaded Successfully"),
+                              ),
+                            );
+
+                            captionController.clear();
+                            setState(() {
+                              selectedImage = null;
+                            });
+                          } catch (e) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text("Error: $e")),
+                            );
+                          }
                         },
                         child: Container(
                           width: 228,

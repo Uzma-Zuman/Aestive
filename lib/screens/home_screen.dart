@@ -1,4 +1,5 @@
 import 'package:aestive/screens/notification.dart';
+import 'package:aestive/services/post_functions.dart'; // ✅ ADD
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -16,62 +17,31 @@ class _HomeGalleryScreenState extends State<HomeGalleryScreen> {
 
   final List<String> categories = ["All", "Photography", "Art", "Design"];
 
-  final List<Map<String, dynamic>> posts = [
-    {
-      "image": "assets/post1.jpg",
-      "user": "sara.pic",
-      "avatar": "assets/post8.jpg",
-      "height": 235.0,
-    },
-    {
-      "image": "assets/post2.jpg",
-      "user": "photo.1",
-      "avatar": "assets/post4.jpg",
-      "height": 170.0,
-    },
-    {
-      "image": "assets/post3.jpg",
-      "user": "design",
-      "avatar": "assets/post7.jpg",
-      "height": 205.0,
-    },
-    {
-      "image": "assets/post4.jpg",
-      "user": "artist",
-      "avatar": "assets/post8.jpg",
-      "height": 150.0,
-    },
-    {
-      "image": "assets/post5.jpg",
-      "user": "art.12",
-      "avatar": "assets/post1.jpg",
-      "height": 210.0,
-    },
-    {
-      "image": "assets/post6.jpg",
-      "user": "captures",
-      "avatar": "assets/post4.jpg",
-      "height": 160.0,
-    },
-    {
-      "image": "assets/post7.jpg",
-      "user": "city.art",
-      "avatar": "assets/post2.jpg",
-      "height": 140.0,
-    },
-    {
-      "image": "assets/post8.jpg",
-      "user": "teddy",
-      "avatar": "assets/post9.jpg",
-      "height": 120.0,
-    },
-    {
-      "image": "assets/post9.jpg",
-      "user": "coffee.art",
-      "avatar": "assets/post3.jpg",
-      "height": 165.0,
-    },
-  ];
+  List<dynamic> apiPosts = [];
+  bool isLoading = true;
+
+  // ✅ ADD INIT
+  @override
+  void initState() {
+    super.initState();
+    fetchPosts();
+  }
+
+  // ✅ FETCH FUNCTION
+  Future<void> fetchPosts() async {
+    try {
+      final data = await PostFunctions.loadPosts();
+      setState(() {
+        apiPosts = data;
+        isLoading = false;
+      });
+    } catch (e) {
+      print("ERROR: $e");
+      setState(() {
+        isLoading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -173,55 +143,137 @@ class _HomeGalleryScreenState extends State<HomeGalleryScreen> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(12),
-                child: MasonryGridView.count(
-                  crossAxisCount: 3,
-                  mainAxisSpacing: 18,
-                  crossAxisSpacing: 12,
-                  itemCount: posts.length,
-                  itemBuilder: (context, index) {
-                    final post = posts[index];
+                child: isLoading
+                    ? const Center(
+                        child: CircularProgressIndicator(color: Colors.white),
+                      )
+                    : MasonryGridView.count(
+                        crossAxisCount: 3,
+                        mainAxisSpacing: 18,
+                        crossAxisSpacing: 12,
+                        itemCount: apiPosts.length, // ✅ CHANGE
+                        itemBuilder: (context, index) {
+                          final post = apiPosts[index];
 
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          height: post["height"],
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(24),
-                            image: DecorationImage(
-                              image: AssetImage(post["image"]),
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 8),
-
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 16,
-                              backgroundImage: AssetImage(post["avatar"]),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                post["user"],
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.poppins(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
+                          return Card(
+                            color: Colors.transparent,
+                            elevation: 0,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                /// IMAGE
+                                Container(
+                                  height: 160,
+                                  width: double.infinity,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(24),
+                                    image: DecorationImage(
+                                      image:
+                                          post["image"] != null &&
+                                              post["image"] != ""
+                                          ? NetworkImage(post["image"])
+                                          : const AssetImage(
+                                                  "assets/placeholder.png",
+                                                )
+                                                as ImageProvider,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
                                 ),
-                              ),
+
+                                const SizedBox(height: 8),
+
+                                /// USER NAME
+                                /// USER NAME + 3 DOT MENU
+                                Row(
+                                  children: [
+                                    const CircleAvatar(
+                                      radius: 16,
+                                      backgroundImage: AssetImage(
+                                        "assets/avatar.png",
+                                      ),
+                                    ),
+
+                                    const SizedBox(width: 6),
+
+                                    Expanded(
+                                      child: Text(
+                                        post["name"] ?? "",
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        overflow: TextOverflow.visible,
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+
+                                    PopupMenuButton<String>(
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(),
+                                      color: Colors.white,
+                                      iconSize: 18,
+                                      icon: const Icon(
+                                        Icons.more_vert,
+                                        color: Colors.white,
+                                        size: 18,
+                                      ),
+                                      onSelected: (value) async {
+                                        /// DELETE
+                                        if (value == "delete") {
+                                          await PostFunctions.deletePost(
+                                            post["id"],
+                                          );
+
+                                          fetchPosts();
+                                        }
+
+                                        /// UPDATE
+                                        if (value == "update") {
+                                          showUpdateDialog(post);
+                                        }
+                                      },
+                                      itemBuilder: (context) => [
+                                        const PopupMenuItem(
+                                          value: "update",
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                Icons.edit,
+                                                color: Colors.black,
+                                              ),
+                                              SizedBox(width: 10),
+                                              Text("Update"),
+                                            ],
+                                          ),
+                                        ),
+
+                                        const PopupMenuItem(
+                                          value: "delete",
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                Icons.delete,
+                                                color: Colors.red,
+                                              ),
+                                              SizedBox(width: 10),
+                                              Text("Delete"),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                              ],
                             ),
-                          ],
-                        ),
-                      ],
-                    );
-                  },
-                ),
+                          );
+                        },
+                      ),
               ),
             ),
           ],
@@ -270,6 +322,49 @@ class _HomeGalleryScreenState extends State<HomeGalleryScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  void showUpdateDialog(dynamic post) {
+    TextEditingController controller = TextEditingController(
+      text: post["name"],
+    );
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text("Update Post"),
+
+          content: TextField(
+            controller: controller,
+            decoration: const InputDecoration(hintText: "Enter new caption"),
+          ),
+
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+              },
+              child: const Text("Cancel"),
+            ),
+
+            ElevatedButton(
+              onPressed: () async {
+                await PostFunctions.updatePost(
+                  post["id"],
+                  controller.text,
+                  post["image"] ?? "",
+                );
+                Navigator.pop(context);
+
+                fetchPosts(); // refresh
+              },
+              child: const Text("Update"),
+            ),
+          ],
+        );
+      },
     );
   }
 }
